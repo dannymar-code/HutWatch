@@ -1,0 +1,46 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Set by the GitHub build (see .github/workflows/build.yml). Without them, the debug key is used.
+def keystorePath = System.getenv("HUTWATCH_KEYSTORE")
+def keystorePassword = System.getenv("HUTWATCH_KEYSTORE_PASSWORD")
+
+android {
+    namespace 'nz.hutwatch'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'nz.hutwatch'
+        minSdk 31
+        targetSdk 35
+        // Each GitHub build gets a higher number, so it installs as an update.
+        versionCode Integer.parseInt(System.getenv("GITHUB_RUN_NUMBER") ?: "1")
+        versionName "1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+    }
+
+    signingConfigs {
+        hutwatch {
+            if (keystorePath) {
+                storeFile file(keystorePath)
+                storePassword keystorePassword
+                keyAlias 'hutwatch'
+                keyPassword keystorePassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keystorePath ? signingConfigs.hutwatch : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// No libraries needed: the app only uses built-in Android APIs.
