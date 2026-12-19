@@ -9,7 +9,10 @@ import java.time.LocalDate;
 /** Runs one check and records/announces the result. Safe to call from any background thread. */
 public class Checker {
     private static final Object LOCK = new Object();
-    static final int FAILURES_BEFORE_WARNING = 6; // about 30 minutes at 5-minute checks
+    /** Warn after about 30 minutes of failures, but never after fewer than 2 checks in a row. */
+    static int failuresBeforeWarning(int intervalMin) {
+        return Math.max(2, 30 / Math.max(1, intervalMin));
+    }
 
     public static String run(Context ctx, String trigger) {
         synchronized (LOCK) {
@@ -35,7 +38,7 @@ public class Checker {
                 boolean warned = s.warned();
                 String why = describe(e);
                 result = "Check failed: " + why;
-                if (failures >= FAILURES_BEFORE_WARNING && !warned) {
+                if (failures >= failuresBeforeWarning(s.intervalMin()) && !warned) {
                     Notifier.failing(ctx, failures, why);
                     warned = true;
                 }

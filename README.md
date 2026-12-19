@@ -48,9 +48,30 @@ plug in the phone with USB debugging on, and press **▶ Run**.
   app's settings, because that cancels its alarms. If you do, just open the app again.
 - **Alerts during Do Not Disturb:** open Settings → Notifications → Hut Watch →
   Spot alerts and allow it to override Do Not Disturb.
-- **Battery:** expect roughly 2–5% a day. Check **Settings → Battery → Battery usage**
+- **Check interval:** choose 5 minutes up to 4 hours in Settings. Longer intervals are gentler on DOC's server and your battery.
+- **Battery:** expect roughly 2–5% a day at 5-minute checks. Check **Settings → Battery → Battery usage**
   after a day.
 - **Updating:** each change to the code makes a new build on the Releases page. Install it over the old one; your watches are kept.
+
+## App signing (why updates need the same key)
+
+Every Android app is digitally signed. The build tool runs a fingerprint of every file in the
+APK through a **private key**. The result (the signature) is stored inside the APK along with a
+**certificate** holding the matching public key. When you install an update, Android checks
+that it was signed with the **same key** as the version already on your phone. If not, it
+refuses, so nobody else can push a fake "update" to your app.
+
+- The key lives in a *keystore* file (`.jks`) protected by a password.
+- GitHub gets the keystore as the `KEYSTORE_B64` secret (the file turned into text with base64)
+  and the password as `KEYSTORE_PASSWORD`.
+- `.github/workflows/build.yml` turns the secret back into a file for the build, and
+  `app/build.gradle` (`signingConfigs { hutwatch { ... } }`) tells Gradle to sign with it.
+- Without the secrets, each build gets a random temporary key. That's why such builds can't
+  update each other.
+
+The key was made with Java's `keytool`:
+
+    keytool -genkeypair -keystore hutwatch.jks -alias hutwatch -keyalg RSA -keysize 2048 -validity 10000
 
 ## Under the hood
 
