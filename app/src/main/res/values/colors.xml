@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sampled from doc.govt.nz -->
+    <color name="doc_green">#FF184037</color>
+    <color name="doc_yellow">#FFFFC41C</color>
+    <color name="doc_page">#FFF5F4F2</color>
+</resources>

@@ -59,7 +59,7 @@ public class Notifier {
 
         Notification n = new Notification.Builder(c, CH_ALERT)
                 .setSmallIcon(R.drawable.ic_notify)
-                .setColor(MainActivity.SUNSET)
+                .setColor(MainActivity.DOC_GREEN)
                 .setContentTitle(title)
                 .setContentText(list.get(0).line())
                 .setStyle(new Notification.BigTextStyle().bigText(sb.toString()))
@@ -75,7 +75,7 @@ public class Notifier {
     static void failing(Context c, int failures, String why) {
         Notification n = new Notification.Builder(c, CH_ALERT)
                 .setSmallIcon(R.drawable.ic_notify)
-                .setColor(MainActivity.CORAL)
+                .setColor(MainActivity.ALERT_RED)
                 .setContentTitle("Hut Watch can't reach DOC")
                 .setContentText(failures + " checks in a row failed: " + why)
                 .setStyle(new Notification.BigTextStyle().bigText(failures + " checks in a row failed: " + why
@@ -89,7 +89,7 @@ public class Notifier {
     static void test(Context c) {
         Notification n = new Notification.Builder(c, CH_ALERT)
                 .setSmallIcon(R.drawable.ic_notify)
-                .setColor(MainActivity.SUNSET)
+                .setColor(MainActivity.DOC_GREEN)
                 .setContentTitle("Spot open: Test Hut")
                 .setContentText("This is what an alert looks like. Tap to open DOC bookings.")
                 .setContentIntent(openBooking(c))
@@ -117,7 +117,7 @@ public class Notifier {
         String when = s.lastCheckMs() == 0 ? "not yet" : time(s.lastCheckMs());
         Notification n = new Notification.Builder(c, CH_STATUS)
                 .setSmallIcon(R.drawable.ic_notify)
-                .setColor(MainActivity.MOSS)
+                .setColor(MainActivity.DOC_GREEN)
                 .setContentTitle("Hut Watch · last checked " + when)
                 .setContentText(s.lastResult())
                 .setOngoing(true)

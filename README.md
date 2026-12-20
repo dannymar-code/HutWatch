@@ -73,6 +73,14 @@ The key was made with Java's `keytool`:
 
     keytool -genkeypair -keystore hutwatch.jks -alias hutwatch -keyalg RSA -keysize 2048 -validity 10000
 
+## Look and feel
+
+The app's look is modelled on doc.govt.nz: a yellow strip at the top, a dark green header,
+charcoal section headings in a slab-serif font, square white cards and yellow action buttons.
+Colours were sampled from the DOC website (see the palette at the top of `MainActivity.java`).
+Headings use **Zilla Slab** by Mozilla, an open-source font (SIL Open Font License,
+`licenses/ZillaSlab-OFL.txt`). Hut Watch isn't affiliated with DOC and doesn't use DOC's logo.
+
 ## Under the hood
 
 The app reads the same availability data the DOC booking page loads

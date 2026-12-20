@@ -2,13 +2,13 @@
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
     <!-- far mountain -->
-    <path android:fillColor="#FF7FB8A4" android:pathData="M58,40 L80,72 L36,72 Z" />
+    <path android:fillColor="#FF5E8577" android:pathData="M58,40 L80,72 L36,72 Z" />
     <!-- near mountain with snow cap -->
     <path android:fillColor="#FFFFFFFF" android:pathData="M44,34 L70,72 L18,72 Z" />
-    <path android:fillColor="#FF1F4E3D" android:pathData="M44,46 L53,59 L49,57 L44,61 L39,57 L35,59 Z" />
-    <!-- tent -->
-    <path android:fillColor="#FFF2A541" android:pathData="M70,56 L84,76 L56,76 Z" />
-    <path android:fillColor="#FF1F4E3D" android:pathData="M70,64 L75,76 L65,76 Z" />
+    <path android:fillColor="#FF184037" android:pathData="M44,46 L53,59 L49,57 L44,61 L39,57 L35,59 Z" />
+    <!-- tent in DOC yellow -->
+    <path android:fillColor="#FFFFC41C" android:pathData="M70,56 L84,76 L56,76 Z" />
+    <path android:fillColor="#FF184037" android:pathData="M70,64 L75,76 L65,76 Z" />
     <!-- ground -->
-    <path android:fillColor="#FF7FB8A4" android:pathData="M22,76 L86,76 L86,79 L22,79 Z" />
+    <path android:fillColor="#FF5E8577" android:pathData="M22,76 L86,76 L86,79 L22,79 Z" />
 </vector>

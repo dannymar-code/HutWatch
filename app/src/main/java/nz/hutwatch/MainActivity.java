@@ -6,7 +6,6 @@ import android.app.AlertDialog;
 import android.app.DatePickerDialog;
 import android.content.Intent;
 import android.content.res.ColorStateList;
-import android.content.res.Configuration;
 import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -37,13 +36,26 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * The app screen. Styled after the DOC website: dark green header under a yellow strip,
+ * charcoal section headings in a slab-serif font, white square-cornered cards on an
+ * off-white page, and yellow call-to-action buttons.
+ */
 public class MainActivity extends Activity {
     private static final int[] INTERVALS = {5, 10, 15, 30, 60, 120, 240};
 
-    // Palette
-    static final int FOREST = 0xFF1F4E3D, MOSS = 0xFF2E7D5B, SKY = 0xFF3A7CA5, SUNSET = 0xFFE8912D,
-            BERRY = 0xFF8E6BBF, CORAL = 0xFFC8553D, GREY = 0xFF8A948F, WHITE = 0xFFFFFFFF;
-    private static final int[] WATCH_COLORS = {MOSS, SKY, SUNSET, BERRY, CORAL};
+    // DOC website palette (sampled from doc.govt.nz)
+    static final int DOC_GREEN = 0xFF184037;   // header
+    static final int DOC_YELLOW = 0xFFFFC41C;  // top strip, "Book online" buttons
+    static final int CHARCOAL = 0xFF394046;    // section heading boxes
+    static final int ALERT_RED = 0xFFDF1936;   // alert banners
+    static final int PAGE = 0xFFF5F4F2;        // page background
+    static final int CARD = 0xFFFFFFFF;        // content cards
+    static final int TEXT = 0xFF2A2D32;        // headings and body text
+    static final int MUTED = 0xFF4C5552;       // secondary text
+    static final int LINE = 0xFFE2E0DB;        // card borders
+    static final int SOFT_GREY = 0xFFE7E7E5;   // secondary buttons
+    static final int WHITE = 0xFFFFFFFF;
 
     static String intervalLabel(int minutes) {
         if (minutes < 60) return minutes + " minutes";
@@ -53,10 +65,11 @@ public class MainActivity extends Activity {
     private Store store;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private LinearLayout watchList, setupBox;
-    private TextView statusText, historyText;
+    private TextView statusText, historyText, statusTag;
     private Switch enabledSwitch;
     private Spinner intervalSpinner;
     private CheckBox statusCheck;
+    private Typeface slab;
 
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
@@ -71,6 +84,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         store = new Store(this);
+        slab = getResources().getFont(R.font.zilla_slab);
         Notifier.channels(this);
         buildUi();
         if (!Notifier.allowed(this)) {
@@ -97,71 +111,85 @@ public class MainActivity extends Activity {
         Notifier.status(this);
     }
 
-    // ------------------------------------------------------------------ layout
+    // ------------------------------------------------------------------ building blocks
 
     private int dp(int v) {
         return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
     }
 
-    private boolean night() {
-        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
-                == Configuration.UI_MODE_NIGHT_YES;
-    }
-
-    private int pageColor() { return night() ? 0xFF0F1714 : 0xFFEEF4F0; }
-    private int cardColor() { return night() ? 0xFF1B2722 : WHITE; }
-    private int headingColor() { return night() ? 0xFF8FD3AE : MOSS; }
-
-    private GradientDrawable rounded(int color, int radiusDp) {
+    /** Square-cornered box, optionally with a 1dp border (DOC uses no rounded corners). */
+    private GradientDrawable box(int color, int borderColor) {
         GradientDrawable g = new GradientDrawable();
-        g.setCornerRadius(dp(radiusDp));
         g.setColor(color);
+        if (borderColor != 0) g.setStroke(dp(1), borderColor);
         return g;
     }
 
-    private TextView text(String s, float size, boolean bold) {
+    private TextView text(String s, float size, int color) {
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextSize(size);
-        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setTextColor(color);
         return t;
     }
 
+    private TextView bold(TextView t) {
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        return t;
+    }
+
+    /** DOC-style section heading: white slab-serif text in a charcoal box. */
     private TextView heading(String s) {
-        TextView t = text(s, 18, true);
-        t.setTextColor(headingColor());
-        t.setPadding(dp(4), dp(22), 0, dp(8));
+        TextView t = text(s, 22, WHITE);
+        t.setTypeface(slab);
+        t.setBackground(box(CHARCOAL, 0));
+        t.setPadding(dp(16), dp(10), dp(16), dp(10));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.topMargin = dp(22);
+        t.setLayoutParams(lp);
         return t;
     }
 
-    private LinearLayout card(int color) {
+    private LinearLayout card() {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
-        l.setPadding(dp(16), dp(14), dp(16), dp(14));
-        l.setBackground(rounded(color, 20));
-        l.setElevation(dp(1));
+        l.setPadding(dp(16), dp(16), dp(16), dp(16));
+        l.setBackground(box(CARD, LINE));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.bottomMargin = dp(10);
         l.setLayoutParams(lp);
         return l;
     }
 
-    private LinearLayout card() {
-        return card(cardColor());
+    /** Yellow "call to action" button with dark text and an arrow, like DOC's "Book online". */
+    private Button primary(String label, View.OnClickListener click) {
+        return button(label + "   →", DOC_YELLOW, TEXT, click);
     }
 
-    /** A rounded, filled button with a ripple when tapped. */
-    private Button button(String label, int color, View.OnClickListener click) {
+    /** Plain light-grey button with dark text, for everything else. */
+    private Button secondary(String label, View.OnClickListener click) {
+        return button(label, SOFT_GREY, TEXT, click);
+    }
+
+    private Button button(String label, int bg, int fg, View.OnClickListener click) {
         Button btn = new Button(this);
         btn.setText(label);
         btn.setAllCaps(false);
-        btn.setTextColor(WHITE);
+        btn.setTextColor(fg);
+        btn.setTextSize(15);
         btn.setTypeface(Typeface.DEFAULT_BOLD);
+        btn.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         btn.setStateListAnimator(null);
-        btn.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), rounded(color, 24), null));
-        btn.setPadding(dp(16), dp(12), dp(16), dp(12));
+        btn.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22000000), box(bg, 0), null));
+        btn.setPadding(dp(18), dp(14), dp(18), dp(14));
         btn.setOnClickListener(click);
         return btn;
+    }
+
+    private LinearLayout.LayoutParams fullWidth(int topMarginDp) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(topMarginDp);
+        return lp;
     }
 
     private LinearLayout row(View... views) {
@@ -170,98 +198,97 @@ public class MainActivity extends Activity {
         for (int i = 0; i < views.length; i++) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
             if (i < views.length - 1) lp.setMarginEnd(dp(8));
-            lp.topMargin = dp(6);
             r.addView(views[i], lp);
         }
         return r;
     }
 
-    private View spacer(int heightDp) {
-        View v = new View(this);
-        v.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(heightDp)));
-        return v;
-    }
-
-    private TextView pill(String label, int color) {
-        TextView t = text(label, 12, true);
-        t.setTextColor(WHITE);
-        t.setLetterSpacing(0.08f);
-        t.setPadding(dp(12), dp(5), dp(12), dp(5));
-        t.setBackground(rounded(color, 50));
-        return t;
-    }
-
-    private TextView statusPill;
+    // ------------------------------------------------------------------ layout
 
     private void buildUi() {
+        // Fixed yellow strip under the status bar, then everything else scrolls (like doc.govt.nz).
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setBackgroundColor(PAGE);
+        View yellow = new View(this);
+        yellow.setBackgroundColor(DOC_YELLOW);
+        page.addView(yellow, new LinearLayout.LayoutParams(-1, dp(6)));
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(pageColor());
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(16), dp(12), dp(16), dp(32));
-        scroll.addView(root);
-        setContentView(scroll);
+        page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        setContentView(page);
 
-        // Android 15 draws apps edge-to-edge: keep content clear of the status and navigation bars.
-        scroll.setOnApplyWindowInsetsListener((v, insets) -> {
+        // Android 15 draws apps edge-to-edge: the yellow strip grows to sit behind the status bar.
+        page.setOnApplyWindowInsetsListener((v, insets) -> {
             Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            yellow.getLayoutParams().height = bars.top + dp(6);
+            yellow.requestLayout();
+            v.setPadding(bars.left, 0, bars.right, bars.bottom);
             return WindowInsets.CONSUMED;
         });
 
-        // Header banner
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(root);
+
+        // Green header
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.VERTICAL);
-        header.setPadding(dp(20), dp(22), dp(20), dp(20));
-        GradientDrawable banner = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{FOREST, MOSS, SKY});
-        banner.setCornerRadius(dp(24));
-        header.setBackground(banner);
-        TextView title = text("🏕️  Hut Watch", 28, true);
-        title.setTextColor(WHITE);
+        header.setBackgroundColor(DOC_GREEN);
+        header.setPadding(dp(20), dp(22), dp(20), dp(22));
+        TextView title = text("Hut Watch", 32, WHITE);
+        title.setTypeface(slab);
         header.addView(title);
-        TextView sub = text("Great Walk hut & campsite alerts", 14, false);
-        sub.setTextColor(0xDDFFFFFF);
-        sub.setPadding(0, dp(2), 0, dp(12));
+        TextView sub = text("Great Walk hut and campsite alerts", 15, 0xCCFFFFFF);
+        sub.setPadding(0, dp(2), 0, dp(14));
         header.addView(sub);
-        statusPill = pill("", MOSS);
-        header.addView(statusPill, new LinearLayout.LayoutParams(-2, -2));
+        statusTag = bold(text("", 13, WHITE));
+        statusTag.setPadding(dp(10), dp(6), dp(10), dp(6));
+        header.addView(statusTag, new LinearLayout.LayoutParams(-2, -2));
         root.addView(header);
-        root.addView(spacer(12));
+
+        // Content column
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(16), dp(16), dp(16), dp(32));
+        root.addView(body);
 
         // Status card
         LinearLayout status = card();
         enabledSwitch = new Switch(this);
         enabledSwitch.setText("Watching for spots");
         enabledSwitch.setTextSize(17);
+        enabledSwitch.setTextColor(TEXT);
         enabledSwitch.setTypeface(Typeface.DEFAULT_BOLD);
         int[][] checkedStates = {{android.R.attr.state_checked}, {}};
-        enabledSwitch.setThumbTintList(new ColorStateList(checkedStates, new int[]{MOSS, GREY}));
-        enabledSwitch.setTrackTintList(new ColorStateList(checkedStates, new int[]{0x882E7D5B, 0x558A948F}));
+        enabledSwitch.setThumbTintList(new ColorStateList(checkedStates, new int[]{DOC_GREEN, 0xFF9AA09D}));
+        enabledSwitch.setTrackTintList(new ColorStateList(checkedStates, new int[]{0x66184037, 0x449AA09D}));
         status.addView(enabledSwitch);
-        statusText = text("", 14, false);
-        statusText.setPadding(0, dp(8), 0, dp(4));
+        statusText = text("", 14, MUTED);
+        statusText.setPadding(0, dp(8), 0, dp(14));
         status.addView(statusText);
-        status.addView(row(
-                button("🔄  Check now", MOSS, v -> checkNow()),
-                button("🌐  DOC bookings", SKY, v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Api.BOOKING_URL))))));
-        root.addView(status);
+        status.addView(primary("Book on the DOC website",
+                v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Api.BOOKING_URL)))), fullWidth(0));
+        status.addView(secondary("Check now", v -> checkNow()), fullWidth(8));
+        body.addView(status);
 
         // Setup checklist (only shows what still needs doing)
         setupBox = new LinearLayout(this);
         setupBox.setOrientation(LinearLayout.VERTICAL);
-        root.addView(setupBox);
+        body.addView(setupBox);
 
         // Watches
-        root.addView(heading("Your watches"));
+        body.addView(heading("Your watches"));
         watchList = new LinearLayout(this);
         watchList.setOrientation(LinearLayout.VERTICAL);
-        root.addView(watchList);
-        root.addView(button("＋  Add a watch", SUNSET, v -> addWatch()));
+        watchList.setPadding(0, dp(10), 0, 0);
+        body.addView(watchList);
+        body.addView(primary("Add a watch", v -> addWatch()), fullWidth(0));
 
         // Settings
-        root.addView(heading("Settings"));
+        body.addView(heading("Settings"));
         LinearLayout settings = card();
-        settings.addView(text("⏱  Check every", 15, true));
+        ((LinearLayout.LayoutParams) settings.getLayoutParams()).topMargin = dp(10);
+        settings.addView(bold(text("Check every", 15, TEXT)));
         intervalSpinner = new Spinner(this);
         List<String> labels = new ArrayList<>();
         for (int m : INTERVALS) labels.add(intervalLabel(m));
@@ -269,31 +296,33 @@ public class MainActivity extends Activity {
         settings.addView(intervalSpinner);
         statusCheck = new CheckBox(this);
         statusCheck.setText("Show a quiet \"last checked\" notification");
-        statusCheck.setButtonTintList(ColorStateList.valueOf(MOSS));
+        statusCheck.setTextColor(TEXT);
+        statusCheck.setButtonTintList(ColorStateList.valueOf(DOC_GREEN));
         settings.addView(statusCheck);
-        settings.addView(row(
-                button("🔔  Test alert", BERRY, v -> {
+        LinearLayout buttons = row(
+                secondary("Test alert", v -> {
                     Notifier.test(this);
                     if (!Notifier.allowed(this)) toast("Notifications are turned off for Hut Watch");
                 }),
-                button("↺  Re-alert all", GREY, v -> confirmReset())));
-        root.addView(settings);
+                secondary("Re-alert all", v -> confirmReset()));
+        settings.addView(buttons, fullWidth(10));
+        body.addView(settings);
 
         // History
-        root.addView(heading("Recent checks"));
+        body.addView(heading("Recent checks"));
         LinearLayout hist = card();
-        historyText = text("", 12, false);
+        ((LinearLayout.LayoutParams) hist.getLayoutParams()).topMargin = dp(10);
+        historyText = text("", 12, MUTED);
         historyText.setTypeface(Typeface.MONOSPACE);
         historyText.setTextIsSelectable(true);
         historyText.setLineSpacing(dp(2), 1f);
         hist.addView(historyText);
-        root.addView(hist);
+        body.addView(hist);
 
         TextView foot = text("Checks the same availability data the DOC booking site uses. "
-                + "Alerts only - you book on the DOC site yourself.", 12, false);
-        foot.setAlpha(0.6f);
-        foot.setPadding(dp(4), dp(8), dp(4), 0);
-        root.addView(foot);
+                + "Alerts only: you book on the DOC site yourself. Not affiliated with DOC.", 12, MUTED);
+        foot.setPadding(dp(2), dp(10), dp(2), 0);
+        body.addView(foot);
 
         // Fill in current values first, then attach listeners, so loading the screen doesn't trigger them.
         refresh();
@@ -336,13 +365,13 @@ public class MainActivity extends Activity {
         }
         if (statusCheck.isChecked() != store.statusNotification()) statusCheck.setChecked(store.statusNotification());
 
-        // Status pill in the header
+        // Status tag in the header
         if (!on) {
-            setPill("●  PAUSED", GREY);
+            setTag("Paused", 0x33FFFFFF);
         } else if (store.failures() > 0) {
-            setPill("●  CAN'T REACH DOC", CORAL);
+            setTag("⚠  Can't reach DOC", ALERT_RED);
         } else {
-            setPill("●  WATCHING · EVERY " + intervalLabel(store.intervalMin()).toUpperCase(), MOSS);
+            setTag("Watching · every " + intervalLabel(store.intervalMin()), 0x33FFFFFF);
         }
 
         // Status text
@@ -363,15 +392,15 @@ public class MainActivity extends Activity {
         }
         statusText.setText(sb.toString());
 
-        // Setup checklist
+        // Setup checklist, shown as DOC-style red alert banners
         setupBox.removeAllViews();
         if (!Notifier.allowed(this)) {
-            setupItemAdd("Notifications are off, so you won't hear about openings.",
+            setupAlert("Notifications are off, so you won't hear about openings.",
                     "Allow notifications", v -> openAppNotificationSettings());
         }
         PowerManager pm = getSystemService(PowerManager.class);
         if (!pm.isIgnoringBatteryOptimizations(getPackageName())) {
-            setupItemAdd("Battery usage isn't \"Unrestricted\". Checks may be skipped while the phone sleeps.",
+            setupAlert("Battery usage isn't \"Unrestricted\". Checks may be skipped while the phone sleeps.",
                     "Set to Unrestricted", v -> {
                         Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                                 Uri.parse("package:" + getPackageName()));
@@ -379,48 +408,41 @@ public class MainActivity extends Activity {
                     });
         }
         if (!Scheduler.exactAlarmsAllowed(this)) {
-            setupItemAdd("Exact alarms aren't allowed, so checks may run late.",
+            setupAlert("Exact alarms aren't allowed, so checks may run late.",
                     "Allow alarms", v -> startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
                             Uri.parse("package:" + getPackageName()))));
         }
 
-        // Watches: each gets its own colour strip
+        // Watches
         watchList.removeAllViews();
         List<Watch> watches = store.watches();
         if (watches.isEmpty()) {
-            TextView none = text("Nothing watched yet. Tap \"Add a watch\".", 14, false);
-            none.setAlpha(0.7f);
-            none.setPadding(dp(4), 0, 0, dp(8));
+            TextView none = text("Nothing watched yet.", 14, MUTED);
+            none.setPadding(dp(2), 0, 0, dp(10));
             watchList.addView(none);
         }
-        for (int i = 0; i < watches.size(); i++) {
-            Watch w = watches.get(i);
+        for (Watch w : watches) {
             boolean past = w.to.isBefore(LocalDate.now());
-            int color = (w.paused || past) ? GREY : WATCH_COLORS[i % WATCH_COLORS.length];
+            boolean active = !w.paused && !past;
 
             LinearLayout c = card();
             c.setOrientation(LinearLayout.HORIZONTAL);
             View strip = new View(this);
-            strip.setBackground(rounded(color, 4));
-            LinearLayout.LayoutParams stripLp = new LinearLayout.LayoutParams(dp(6), -1);
+            strip.setBackgroundColor(active ? DOC_GREEN : 0xFFB9BDBB);
+            LinearLayout.LayoutParams stripLp = new LinearLayout.LayoutParams(dp(4), -1);
             stripLp.setMarginEnd(dp(14));
             c.addView(strip, stripLp);
 
-            LinearLayout body = new LinearLayout(this);
-            body.setOrientation(LinearLayout.VERTICAL);
-            TextView t = text(w.title(), 16, true);
-            t.setTextColor(color);
-            body.addView(t);
-            TextView s = text(w.subtitle(), 13, false);
-            s.setAlpha(0.8f);
-            s.setPadding(0, dp(2), 0, 0);
-            body.addView(s);
-            if (past) {
-                TextView p = text("These dates have passed.", 13, false);
-                p.setAlpha(0.75f);
-                body.addView(p);
-            }
-            c.addView(body, new LinearLayout.LayoutParams(0, -2, 1f));
+            LinearLayout info = new LinearLayout(this);
+            info.setOrientation(LinearLayout.VERTICAL);
+            TextView t = text(w.title(), 20, active ? TEXT : MUTED);
+            t.setTypeface(slab);
+            info.addView(t);
+            TextView s = text(w.subtitle(), 13, MUTED);
+            s.setPadding(0, dp(4), 0, 0);
+            info.addView(s);
+            if (past) info.addView(text("These dates have passed.", 13, MUTED));
+            c.addView(info, new LinearLayout.LayoutParams(0, -2, 1f));
             c.setOnClickListener(v -> editWatch(w));
             watchList.addView(c);
         }
@@ -430,18 +452,17 @@ public class MainActivity extends Activity {
         historyText.setText(h.isEmpty() ? "No checks yet." : String.join("\n", h.subList(0, Math.min(25, h.size()))));
     }
 
-    private void setPill(String label, int color) {
-        statusPill.setText(label);
-        statusPill.setBackground(rounded(color, 50));
+    private void setTag(String label, int bg) {
+        statusTag.setText(label);
+        statusTag.setBackground(box(bg, 0));
     }
 
-    private void setupItemAdd(String message, String action, View.OnClickListener click) {
-        LinearLayout c = card(night() ? 0xFF3A2C14 : 0xFFFFF1DA);
-        c.addView(text("⚠️  " + message, 14, false));
-        Button b = button(action, SUNSET, click);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.topMargin = dp(8);
-        c.addView(b, lp);
+    /** Like DOC's red track-alert banners: white text on red, with a white button. */
+    private void setupAlert(String message, String action, View.OnClickListener click) {
+        LinearLayout c = card();
+        c.setBackground(box(ALERT_RED, 0));
+        c.addView(bold(text("⚠  " + message, 15, WHITE)));
+        c.addView(button(action + "   →", WHITE, TEXT, click), fullWidth(12));
         setupBox.addView(c);
     }
 
