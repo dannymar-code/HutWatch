@@ -80,7 +80,7 @@ public class Api {
             c.setConnectTimeout(15000);
             c.setReadTimeout(20000);
             c.setRequestProperty("Accept", "application/json");
-            c.setRequestProperty("User-Agent", "HutWatch personal Android app");
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
             c.setRequestProperty("Origin", "https://bookings.doc.govt.nz");
             c.setRequestProperty("Referer", "https://bookings.doc.govt.nz/");
             if (body != null) {
