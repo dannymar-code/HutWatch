@@ -84,6 +84,24 @@ public class Store {
 
     public void clearOpenKeys() { p.edit().remove("open_keys").apply(); }
 
+    /** Per watch id: had DOC released any of its nights at the last successful check? */
+    public java.util.Map<String, Boolean> released() {
+        java.util.Map<String, Boolean> out = new java.util.HashMap<>();
+        try {
+            org.json.JSONObject o = new org.json.JSONObject(p.getString("released", "{}"));
+            java.util.Iterator<String> keys = o.keys();
+            while (keys.hasNext()) {
+                String k = keys.next();
+                out.put(k, o.getBoolean(k));
+            }
+        } catch (Exception ignored) { }
+        return out;
+    }
+
+    public void setReleased(java.util.Map<String, Boolean> map) {
+        p.edit().putString("released", new org.json.JSONObject(map).toString()).apply();
+    }
+
     public int failures() { return p.getInt("failures", 0); }
     public boolean warned() { return p.getBoolean("warned", false); }
     public void setFailures(int n, boolean warned) {

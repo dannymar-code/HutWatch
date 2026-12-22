@@ -5,6 +5,9 @@ import android.content.Context;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
 /** Runs one check and records/announces the result. Safe to call from any background thread. */
 public class Checker {
@@ -20,14 +23,39 @@ public class Checker {
             long now = System.currentTimeMillis();
             String result;
             try {
-                CheckCore.Result r = CheckCore.run(s.watches(), s.openKeys(), LocalDate.now());
+                List<Watch> watches = s.watches();
+                CheckCore.Result r = CheckCore.run(watches, s.openKeys(), LocalDate.now());
                 s.setOpenKeys(r.openNow.keySet()); // anything that filled up is forgotten, so it re-alerts later
                 if (s.warned()) s.log("Checks are working again");
                 s.setFailures(0, false);
-                if (!r.fresh.isEmpty()) {
-                    Notifier.spotsOpen(ctx, r.fresh);
-                    for (CheckCore.Opening o : r.fresh) s.log("OPEN  " + o.line());
-                    result = r.fresh.size() == 1 ? "1 new opening!" : r.fresh.size() + " new openings!";
+
+                // Watches whose nights DOC has just released for booking (were "not open yet" last time).
+                Map<String, Boolean> before = s.released();
+                List<Watch> justOpened = new ArrayList<>();
+                for (Watch w : watches) {
+                    if (Boolean.FALSE.equals(before.get(w.id)) && Boolean.TRUE.equals(r.released.get(w.id))) {
+                        justOpened.add(w);
+                    }
+                }
+                s.setReleased(r.released);
+                if (!justOpened.isEmpty()) {
+                    Notifier.bookingsOpen(ctx, justOpened);
+                    for (Watch w : justOpened) s.log("BOOKINGS OPEN  " + w.title());
+                }
+                // One "bookings are open" alert per watch is enough: skip its per-night alerts this time.
+                List<CheckCore.Opening> fresh = new ArrayList<>();
+                for (CheckCore.Opening o : r.fresh) {
+                    boolean covered = false;
+                    for (Watch w : justOpened) if (w.id.equals(o.watchId)) covered = true;
+                    if (!covered) fresh.add(o);
+                }
+
+                if (!justOpened.isEmpty() && fresh.isEmpty()) {
+                    result = "Bookings just opened!";
+                } else if (!fresh.isEmpty()) {
+                    Notifier.spotsOpen(ctx, fresh);
+                    for (CheckCore.Opening o : fresh) s.log("OPEN  " + o.line());
+                    result = fresh.size() == 1 ? "1 new opening!" : fresh.size() + " new openings!";
                 } else if (r.openNow.isEmpty()) {
                     result = "Nothing open";
                 } else {

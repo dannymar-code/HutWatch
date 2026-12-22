@@ -18,10 +18,13 @@ import java.util.Set;
 public class CheckCore {
 
     public static class Opening {
+        public final String watchId;
         public final String site;
         public final LocalDate night;
         public final int spots;
-        Opening(String site, LocalDate night, int spots) { this.site = site; this.night = night; this.spots = spots; }
+        Opening(String watchId, String site, LocalDate night, int spots) {
+            this.watchId = watchId; this.site = site; this.night = night; this.spots = spots;
+        }
 
         private static final DateTimeFormatter F = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH);
         public String line() { return site + ": " + night.format(F) + " – " + spots + " left"; }
@@ -32,6 +35,12 @@ public class CheckCore {
         public final Map<String, Integer> openNow = new LinkedHashMap<>();
         /** Openings that weren't open at the previous check. */
         public final List<Opening> fresh = new ArrayList<>();
+        /**
+         * Per watch id: has DOC released any of the watched nights for booking yet?
+         * DOC marks nights it hasn't released with IsAvailable=false; a fully booked night
+         * is IsAvailable=true with 0 spots.
+         */
+        public final Map<String, Boolean> released = new LinkedHashMap<>();
     }
 
     /** Lets tests skip the polite pause between requests. */
@@ -45,6 +54,7 @@ public class CheckCore {
             LocalDate start = w.from.isBefore(today) ? today : w.from;
             if (start.isAfter(w.to)) continue; // this window is over
 
+            boolean anyReleased = false;
             LocalDate cursor = start;
             while (!cursor.isAfter(w.to)) {
                 int daysLeft = (int) ChronoUnit.DAYS.between(cursor, w.to) + 1;
@@ -67,17 +77,20 @@ public class CheckCore {
                         JSONObject day = days.getJSONObject(j);
                         LocalDate night = LocalDate.parse(day.getString("ArrivalDate").substring(0, 10));
                         if (night.isBefore(start) || night.isAfter(w.to)) continue;
+                        if (!w.nightAllowed(night)) continue;
                         boolean bookable = day.optBoolean("IsAvailable", true) && day.optBoolean("IsSeasonAvailable", true);
+                        if (bookable) anyReleased = true;
                         int spots = bookable ? day.optInt("TotalAvailable", 0) : 0;
                         if (spots < w.people) continue;
                         String key = facId + "|" + night;
                         if (r.openNow.containsKey(key)) continue; // two watches overlapping
                         r.openNow.put(key, spots);
-                        if (!previouslyOpen.contains(key)) r.fresh.add(new Opening(name, night, spots));
+                        if (!previouslyOpen.contains(key)) r.fresh.add(new Opening(w.id, name, night, spots));
                     }
                 }
                 cursor = cursor.plusDays(nights + 1);
             }
+            r.released.put(w.id, anyReleased);
         }
         r.fresh.sort(Comparator.comparing((Opening o) -> o.night).thenComparing(o -> o.site));
         return r;

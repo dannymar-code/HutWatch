@@ -22,8 +22,23 @@ public class Watch {
     public LocalDate to;
     public int people = 1;
     public boolean paused;
+    /** Nights of the week to watch: bit 0 = Monday ... bit 6 = Sunday. 0 means every night. */
+    public int days;
 
     private static final DateTimeFormatter SHORT = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH);
+
+    static final String[] DAY_NAMES = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
+
+    public boolean nightAllowed(LocalDate night) {
+        return days == 0 || (days & (1 << (night.getDayOfWeek().getValue() - 1))) != 0;
+    }
+
+    public String daysLabel() {
+        if (days == 0) return "";
+        List<String> names = new ArrayList<>();
+        for (int i = 0; i < 7; i++) if ((days & (1 << i)) != 0) names.add(DAY_NAMES[i]);
+        return String.join(", ", names) + " nights only";
+    }
 
     public boolean hasSite(int facilityId) {
         return siteIds.contains(facilityId);
@@ -36,6 +51,7 @@ public class Watch {
     public String subtitle() {
         String who = people == 1 ? "1 person" : people + " people";
         return trackName + " · " + from.format(SHORT) + " – " + to.format(SHORT) + " · " + who
+                + (days != 0 ? " · " + daysLabel() : "")
                 + (paused ? " · PAUSED" : "");
     }
 
@@ -50,6 +66,7 @@ public class Watch {
         o.put("to", to.toString());
         o.put("people", people);
         o.put("paused", paused);
+        o.put("days", days);
         return o;
     }
 
@@ -66,6 +83,7 @@ public class Watch {
         w.to = LocalDate.parse(o.getString("to"));
         w.people = o.optInt("people", 1);
         w.paused = o.optBoolean("paused", false);
+        w.days = o.optInt("days", 0);
         return w;
     }
 }

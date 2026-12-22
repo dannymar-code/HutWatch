@@ -416,6 +416,7 @@ public class MainActivity extends Activity {
         // Watches
         watchList.removeAllViews();
         List<Watch> watches = store.watches();
+        java.util.Map<String, Boolean> released = store.released();
         if (watches.isEmpty()) {
             TextView none = text("Nothing watched yet.", 14, MUTED);
             none.setPadding(dp(2), 0, 0, dp(10));
@@ -442,6 +443,11 @@ public class MainActivity extends Activity {
             s.setPadding(0, dp(4), 0, 0);
             info.addView(s);
             if (past) info.addView(text("These dates have passed.", 13, MUTED));
+            if (active && Boolean.FALSE.equals(released.get(w.id))) {
+                TextView wait = bold(text("Bookings not open yet. You'll get an alert when they open.", 13, DOC_GREEN));
+                wait.setPadding(0, dp(6), 0, 0);
+                info.addView(wait);
+            }
             c.addView(info, new LinearLayout.LayoutParams(0, -2, 1f));
             c.setOnClickListener(v -> editWatch(w));
             watchList.addView(c);
@@ -614,8 +620,78 @@ public class MainActivity extends Activity {
                         + "Pick the same date to watch just one night.",
                 watch.from, watch.from, date -> {
                     watch.to = date;
-                    pickPeople(watch);
+                    // Only worth asking about nights of the week when the range covers a whole week.
+                    if (java.time.temporal.ChronoUnit.DAYS.between(watch.from, watch.to) >= 6) {
+                        askDays(watch.days, mask -> {
+                            watch.days = mask;
+                            pickPeople(watch);
+                        });
+                    } else {
+                        pickPeople(watch);
+                    }
                 });
+    }
+
+    private static final String[] DAY_FULL = {"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"};
+
+    /** Which nights of the week? All ticked (the default) means every night. */
+    private void askDays(int currentMask, IntCallback cb) {
+        boolean[] ticked = new boolean[7];
+        for (int i = 0; i < 7; i++) ticked[i] = currentMask == 0 || (currentMask & (1 << i)) != 0;
+        new AlertDialog.Builder(this)
+                .setTitle("Which nights of the week?")
+                .setMultiChoiceItems(DAY_FULL, ticked, (d, which, isChecked) -> ticked[which] = isChecked)
+                .setPositiveButton("Next", (d, w) -> {
+                    int mask = 0;
+                    for (int i = 0; i < 7; i++) if (ticked[i]) mask |= 1 << i;
+                    if (mask == 0) {
+                        toast("Tick at least one night");
+                        askDays(currentMask, cb);
+                    } else {
+                        cb.done(mask == 0x7F ? 0 : mask); // every night ticked = no filter
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    /** Re-pick the huts/campsites on an existing watch, with its current ones ticked. */
+    private void changeSites(Watch w) {
+        background("Loading huts and campsites…", () -> {
+            List<Api.Item> sites = Api.sites(w.placeId);
+            ui.post(() -> {
+                String[] names = new String[sites.size()];
+                boolean[] ticked = new boolean[sites.size()];
+                for (int i = 0; i < names.length; i++) {
+                    names[i] = sites.get(i).name;
+                    ticked[i] = w.hasSite(sites.get(i).id);
+                }
+                new AlertDialog.Builder(this)
+                        .setTitle("Which huts / campsites?")
+                        .setMultiChoiceItems(names, ticked, (d, which, isChecked) -> ticked[which] = isChecked)
+                        .setPositiveButton("Save", (d, which) -> {
+                            List<Integer> ids = new ArrayList<>();
+                            List<String> chosen = new ArrayList<>();
+                            for (int i = 0; i < ticked.length; i++) {
+                                if (ticked[i]) {
+                                    ids.add(sites.get(i).id);
+                                    chosen.add(sites.get(i).name);
+                                }
+                            }
+                            if (ids.isEmpty()) {
+                                toast("Tick at least one");
+                                return;
+                            }
+                            update(w.id, x -> {
+                                x.siteIds = ids;
+                                x.siteNames = chosen;
+                            });
+                            checkNow();
+                        })
+                        .setNegativeButton("Cancel", null)
+                        .show();
+            });
+        });
     }
 
     private void pickPeople(Watch watch) {
@@ -651,16 +727,24 @@ public class MainActivity extends Activity {
     // --- edit a watch
 
     private void editWatch(Watch w) {
-        String[] options = {w.paused ? "Resume" : "Pause", "Change dates", "Change number of people", "Delete"};
+        String[] options = {"Change huts / campsites", "Change dates", "Change nights of the week",
+                "Change number of people", w.paused ? "Resume" : "Pause", "Delete"};
         new AlertDialog.Builder(this)
                 .setTitle(w.title())
                 .setItems(options, (d, which) -> {
                     if (which == 0) {
-                        update(w.id, x -> x.paused = !x.paused);
+                        changeSites(w);
                     } else if (which == 1) {
                         changeDates(w);
                     } else if (which == 2) {
+                        askDays(w.days, mask -> {
+                            update(w.id, x -> x.days = mask);
+                            checkNow();
+                        });
+                    } else if (which == 3) {
                         askPeople("How many people?", w.people, n -> update(w.id, x -> x.people = n));
+                    } else if (which == 4) {
+                        update(w.id, x -> x.paused = !x.paused);
                     } else {
                         new AlertDialog.Builder(this)
                                 .setTitle("Delete this watch?")

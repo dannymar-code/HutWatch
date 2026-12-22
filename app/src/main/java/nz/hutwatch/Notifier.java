@@ -72,6 +72,33 @@ public class Notifier {
         post(c, 100 + (int) (System.currentTimeMillis() % 1_000_000L), n);
     }
 
+    private static final DateTimeFormatter DMY = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH);
+
+    /** DOC has released nights that were "not open yet" - time to rush and book. */
+    static void bookingsOpen(Context c, List<Watch> watches) {
+        StringBuilder sb = new StringBuilder();
+        for (Watch w : watches) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(w.title()).append(": ").append(w.from.format(DMY)).append(" – ").append(w.to.format(DMY));
+        }
+        String title = watches.size() == 1
+                ? "Bookings are open: " + watches.get(0).trackName
+                : "Bookings are open for " + watches.size() + " of your watches";
+        Notification n = new Notification.Builder(c, CH_ALERT)
+                .setSmallIcon(R.drawable.ic_notify)
+                .setColor(MainActivity.DOC_GREEN)
+                .setContentTitle(title)
+                .setContentText("Your dates can now be booked. Be quick!")
+                .setStyle(new Notification.BigTextStyle().bigText(sb + "\nYour dates can now be booked. Be quick!"))
+                .setCategory(Notification.CATEGORY_REMINDER)
+                .setContentIntent(openBooking(c))
+                .setAutoCancel(true)
+                .addAction(new Notification.Action.Builder(
+                        Icon.createWithResource(c, R.drawable.ic_notify), "Book now", openBooking(c)).build())
+                .build();
+        post(c, 100 + (int) (System.currentTimeMillis() % 1_000_000L), n);
+    }
+
     static void failing(Context c, int failures, String why) {
         Notification n = new Notification.Builder(c, CH_ALERT)
                 .setSmallIcon(R.drawable.ic_notify)
