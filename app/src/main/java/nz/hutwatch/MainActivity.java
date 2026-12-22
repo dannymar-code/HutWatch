@@ -651,13 +651,15 @@ public class MainActivity extends Activity {
     // --- edit a watch
 
     private void editWatch(Watch w) {
-        String[] options = {w.paused ? "Resume" : "Pause", "Change number of people", "Delete"};
+        String[] options = {w.paused ? "Resume" : "Pause", "Change dates", "Change number of people", "Delete"};
         new AlertDialog.Builder(this)
                 .setTitle(w.title())
                 .setItems(options, (d, which) -> {
                     if (which == 0) {
                         update(w.id, x -> x.paused = !x.paused);
                     } else if (which == 1) {
+                        changeDates(w);
+                    } else if (which == 2) {
                         askPeople("How many people?", w.people, n -> update(w.id, x -> x.people = n));
                     } else {
                         new AlertDialog.Builder(this)
@@ -674,6 +676,27 @@ public class MainActivity extends Activity {
                     }
                 })
                 .show();
+    }
+
+    /** Same two date steps as adding a watch, starting from the watch's current dates. */
+    private void changeDates(Watch w) {
+        LocalDate today = LocalDate.now();
+        LocalDate firstShown = w.from.isBefore(today) ? today : w.from;
+        askDate("Earliest night you could stay",
+                "Hut Watch looks for openings from this night onwards.",
+                firstShown, today, from -> {
+                    LocalDate lastShown = w.to.isBefore(from) ? from : w.to;
+                    askDate("Latest night you could stay",
+                            "Openings are checked up to and including this night. "
+                                    + "Pick the same date to watch just one night.",
+                            lastShown, from, to -> {
+                                update(w.id, x -> {
+                                    x.from = from;
+                                    x.to = to;
+                                });
+                                checkNow(); // check the new dates straight away
+                            });
+                });
     }
 
     private interface Change { void apply(Watch w); }
