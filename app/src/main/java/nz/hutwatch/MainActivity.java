@@ -3,7 +3,6 @@ package nz.hutwatch;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.DatePickerDialog;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Insets;
@@ -23,6 +22,7 @@ import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.DatePicker;
 import android.widget.LinearLayout;
 import android.widget.NumberPicker;
 import android.widget.ScrollView;
@@ -579,28 +579,43 @@ public class MainActivity extends Activity {
         return d.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
     }
 
+    private interface DateCallback { void done(LocalDate date); }
+
+    /**
+     * A date picker with a proper heading. (Android's own DatePickerDialog hides its title on
+     * Android 12+, so this puts a DatePicker inside a normal dialog that does show one.)
+     */
+    private void askDate(String title, String message, LocalDate initial, LocalDate earliest, DateCallback cb) {
+        DatePicker picker = new DatePicker(this);
+        picker.setMinDate(epochMs(earliest));
+        picker.updateDate(initial.getYear(), initial.getMonthValue() - 1, initial.getDayOfMonth());
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setView(picker)
+                .setPositiveButton("Next", (d, w) ->
+                        cb.done(LocalDate.of(picker.getYear(), picker.getMonth() + 1, picker.getDayOfMonth())))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
     private void pickFirstNight(Watch watch) {
-        LocalDate start = LocalDate.now().plusDays(1);
-        DatePickerDialog dp = new DatePickerDialog(this, (view, y, m, d) -> {
-            watch.from = LocalDate.of(y, m + 1, d);
-            pickLastNight(watch);
-        }, start.getYear(), start.getMonthValue() - 1, start.getDayOfMonth());
-        dp.setTitle("First night you'd stay");
-        dp.getDatePicker().setMinDate(epochMs(LocalDate.now()));
-        dp.show();
-        toast("Pick the FIRST night");
+        askDate("Earliest night you could stay",
+                "Hut Watch looks for openings from this night onwards.",
+                LocalDate.now().plusDays(1), LocalDate.now(), date -> {
+                    watch.from = date;
+                    pickLastNight(watch);
+                });
     }
 
     private void pickLastNight(Watch watch) {
-        LocalDate start = watch.from;
-        DatePickerDialog dp = new DatePickerDialog(this, (view, y, m, d) -> {
-            watch.to = LocalDate.of(y, m + 1, d);
-            pickPeople(watch);
-        }, start.getYear(), start.getMonthValue() - 1, start.getDayOfMonth());
-        dp.setTitle("Last night you'd stay");
-        dp.getDatePicker().setMinDate(epochMs(start));
-        dp.show();
-        toast("Now pick the LAST night");
+        askDate("Latest night you could stay",
+                "Openings are checked up to and including this night. "
+                        + "Pick the same date to watch just one night.",
+                watch.from, watch.from, date -> {
+                    watch.to = date;
+                    pickPeople(watch);
+                });
     }
 
     private void pickPeople(Watch watch) {
