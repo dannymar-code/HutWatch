@@ -36,10 +36,13 @@ public class Notifier {
         nm.createNotificationChannel(status);
     }
 
-    static PendingIntent openBooking(Context c) {
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(Api.BOOKING_URL));
+    /** Opens DOC's booking page with the track pre-selected (placeId 0 = no track). */
+    static PendingIntent openBooking(Context c, int placeId) {
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(Api.bookingUrl(placeId)));
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        return PendingIntent.getActivity(c, 10, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        // A different request code per track, so alerts for different walks keep their own links.
+        return PendingIntent.getActivity(c, 1000 + placeId, i,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
     static PendingIntent openApp(Context c) {
@@ -48,7 +51,7 @@ public class Notifier {
         return PendingIntent.getActivity(c, 11, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
-    static void spotsOpen(Context c, List<CheckCore.Opening> list) {
+    static void spotsOpen(Context c, List<CheckCore.Opening> list, int placeId) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < list.size() && i < 10; i++) {
             if (i > 0) sb.append('\n');
@@ -64,10 +67,10 @@ public class Notifier {
                 .setContentText(list.get(0).line())
                 .setStyle(new Notification.BigTextStyle().bigText(sb.toString()))
                 .setCategory(Notification.CATEGORY_REMINDER)
-                .setContentIntent(openBooking(c))
+                .setContentIntent(openBooking(c, placeId))
                 .setAutoCancel(true)
                 .addAction(new Notification.Action.Builder(
-                        Icon.createWithResource(c, R.drawable.ic_notify), "Book now", openBooking(c)).build())
+                        Icon.createWithResource(c, R.drawable.ic_notify), "Book now", openBooking(c, placeId)).build())
                 .build();
         post(c, 100 + (int) (System.currentTimeMillis() % 1_000_000L), n);
     }
@@ -91,10 +94,10 @@ public class Notifier {
                 .setContentText("Your dates can now be booked. Be quick!")
                 .setStyle(new Notification.BigTextStyle().bigText(sb + "\nYour dates can now be booked. Be quick!"))
                 .setCategory(Notification.CATEGORY_REMINDER)
-                .setContentIntent(openBooking(c))
+                .setContentIntent(openBooking(c, watches.get(0).placeId))
                 .setAutoCancel(true)
                 .addAction(new Notification.Action.Builder(
-                        Icon.createWithResource(c, R.drawable.ic_notify), "Book now", openBooking(c)).build())
+                        Icon.createWithResource(c, R.drawable.ic_notify), "Book now", openBooking(c, watches.get(0).placeId)).build())
                 .build();
         post(c, 100 + (int) (System.currentTimeMillis() % 1_000_000L), n);
     }
@@ -119,10 +122,10 @@ public class Notifier {
                 .setColor(MainActivity.DOC_GREEN)
                 .setContentTitle("Spot open: Test Hut")
                 .setContentText("This is what an alert looks like. Tap to open DOC bookings.")
-                .setContentIntent(openBooking(c))
+                .setContentIntent(openBooking(c, 0))
                 .setAutoCancel(true)
                 .addAction(new Notification.Action.Builder(
-                        Icon.createWithResource(c, R.drawable.ic_notify), "Book now", openBooking(c)).build())
+                        Icon.createWithResource(c, R.drawable.ic_notify), "Book now", openBooking(c, 0)).build())
                 .build();
         post(c, 99, n);
     }

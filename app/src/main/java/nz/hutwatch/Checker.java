@@ -53,7 +53,9 @@ public class Checker {
                 if (!justOpened.isEmpty() && fresh.isEmpty()) {
                     result = "Bookings just opened!";
                 } else if (!fresh.isEmpty()) {
-                    Notifier.spotsOpen(ctx, fresh);
+                    int placeId = 0;
+                    for (Watch w : watches) if (w.id.equals(fresh.get(0).watchId)) placeId = w.placeId;
+                    Notifier.spotsOpen(ctx, fresh, placeId);
                     for (CheckCore.Opening o : fresh) s.log("OPEN  " + o.line());
                     result = fresh.size() == 1 ? "1 new opening!" : fresh.size() + " new openings!";
                 } else if (r.openNow.isEmpty()) {

@@ -21,6 +21,11 @@ import java.util.List;
 public class Api {
     public static final String BASE = "https://prod-nz-rdr.recreation-management.tylerapp.com/nzrdr/rdr/";
     public static final String BOOKING_URL = "https://bookings.doc.govt.nz/Web/Default.aspx#!greatwalk-result";
+    /** Opens DOC's Great Walks search with this track already selected (as DOC's own track pages do). */
+    public static String bookingUrl(int placeId) {
+        return placeId > 0 ? BOOKING_URL + "?place_id=" + placeId : BOOKING_URL;
+    }
+
     public static final int MAX_NIGHTS_PER_QUERY = 12; // the site's limit; one query returns 13 days
 
     /** Lets tests swap in recorded responses instead of the real network. */

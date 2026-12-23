@@ -17,6 +17,14 @@ android {
         // Each GitHub build gets a higher number, so it installs as an update.
         versionCode Integer.parseInt(System.getenv("GITHUB_RUN_NUMBER") ?: "1")
         versionName "1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+
+        // Shown in the app's hidden "about" screen.
+        buildConfigField "String", "BUILD_DATE", "\"${java.time.LocalDate.now()}\""
+        buildConfigField "String", "GIT_COMMIT", "\"${(System.getenv("GITHUB_SHA") ?: "local").take(7)}\""
+    }
+
+    buildFeatures {
+        buildConfig true
     }
 
     signingConfigs {

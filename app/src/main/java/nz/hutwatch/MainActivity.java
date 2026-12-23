@@ -267,7 +267,8 @@ public class MainActivity extends Activity {
         statusText.setPadding(0, dp(8), 0, dp(14));
         status.addView(statusText);
         status.addView(primary("Book on the DOC website",
-                v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Api.BOOKING_URL)))), fullWidth(0));
+                v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Api.bookingUrl(watchedTrack()))))),
+                fullWidth(0));
         status.addView(secondary("Check now", v -> checkNow()), fullWidth(8));
         body.addView(status);
 
@@ -324,6 +325,11 @@ public class MainActivity extends Activity {
         foot.setPadding(dp(2), dp(10), dp(2), 0);
         body.addView(foot);
 
+        TextView version = text("Hut Watch v" + BuildConfig.VERSION_NAME, 12, MUTED);
+        version.setPadding(dp(2), dp(10), dp(2), dp(4));
+        version.setOnClickListener(v -> versionTapped());
+        body.addView(version);
+
         // Fill in current values first, then attach listeners, so loading the screen doesn't trigger them.
         refresh();
 
@@ -351,6 +357,42 @@ public class MainActivity extends Activity {
             store.setStatusNotification(on);
             Notifier.status(this);
         });
+    }
+
+    /** The walk to pre-select on DOC's booking page: the one all your active watches share, if any. */
+    private int watchedTrack() {
+        int track = 0;
+        for (Watch w : store.watches()) {
+            if (w.paused || w.to.isBefore(LocalDate.now())) continue;
+            if (track == 0) track = w.placeId;
+            else if (track != w.placeId) return 0; // more than one walk: let DOC's page ask
+        }
+        return track;
+    }
+
+    // Easter egg: tap the version 7 times, like Android's own "Build number".
+    private int versionTaps;
+    private long lastVersionTap;
+
+    private void versionTapped() {
+        long now = System.currentTimeMillis();
+        versionTaps = (now - lastVersionTap < 1500) ? versionTaps + 1 : 1;
+        lastVersionTap = now;
+        if (versionTaps >= 3 && versionTaps < 7) {
+            int left = 7 - versionTaps;
+            toast(left == 1 ? "1 more tap…" : left + " more taps…");
+        } else if (versionTaps == 7) {
+            versionTaps = 0;
+            new AlertDialog.Builder(this)
+                    .setTitle("🥾  You found the secret hut!")
+                    .setMessage("Hut Watch v" + BuildConfig.VERSION_NAME + " (build " + BuildConfig.VERSION_CODE + ")\n"
+                            + "Built " + BuildConfig.BUILD_DATE + " from commit " + BuildConfig.GIT_COMMIT + "\n\n"
+                            + "Hut book entry: \"Came for the views, stayed because the sandflies "
+                            + "wouldn't let me leave.\"\n\n"
+                            + "Pack your raincoat, sign the hut book, and leave it as you found it.")
+                    .setPositiveButton("Kia pai tō hīkoi!", null)
+                    .show();
+        }
     }
 
     // ------------------------------------------------------------------ refresh
